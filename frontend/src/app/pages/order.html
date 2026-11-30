@@ -1,0 +1,143 @@
+<div class="layout">
+  <!-- Menu -->
+  <section class="menu">
+    <div class="menu-head">
+      <a class="btn ghost icon-only" routerLink="/masalar" title="Masalara dön"><span class="icon">arrow_back</span></a>
+      <h1>{{ tableName() }}</h1>
+      <label class="search">
+        <span class="icon">search</span>
+        <input class="input" placeholder="Ürün ara" [ngModel]="search()" (ngModelChange)="search.set($event)" />
+      </label>
+    </div>
+
+    @if (!search()) {
+      <div class="cats">
+        @for (c of menu(); track c.id) {
+          <button class="cat" [class.on]="categoryId() === c.id" [style.--c]="c.color" (click)="categoryId.set(c.id)">{{ c.name }}</button>
+        }
+      </div>
+    }
+
+    <div class="products">
+      @for (p of products(); track p.id) {
+        <button class="product" [style.--c]="p.color" (click)="add(p)" [class.out]="p.portionsLeft === 0">
+          <span class="pname">{{ p.name }}</span>
+          <span class="price num">{{ p.price | currency: 'TRY' : 'symbol-narrow' }}</span>
+          @if (p.portionsLeft !== null && p.portionsLeft <= 5) {
+            <span class="left" [class.zero]="p.portionsLeft === 0">
+              {{ p.portionsLeft === 0 ? 'Stok bitti' : 'Son ' + p.portionsLeft }}
+            </span>
+          }
+          @if (!p.sendToKitchen) { <span class="icon direct" title="Mutfağa gitmez">local_bar</span> }
+        </button>
+      } @empty {
+        <div class="empty">Ürün bulunamadı.</div>
+      }
+    </div>
+  </section>
+
+  <!-- Ticket -->
+  <aside class="ticket">
+    <header class="ticket-head">
+      <div>
+        <h2>Adisyon {{ order() ? '#' + order()!.id : '' }}</h2>
+        @if (order(); as o) {
+          <small class="muted">{{ o.openedBy }} · {{ o.openedAt | date: 'HH:mm' }}</small>
+        } @else {
+          <small class="muted">Masa boş. Ürün ekleyerek adisyon açın.</small>
+        }
+      </div>
+      @if (order()) {
+        <button class="btn sm" (click)="openMove()" [disabled]="busy()"><span class="icon">move_down</span>Taşı</button>
+      }
+    </header>
+
+    <div class="lines">
+      @for (i of visibleItems(); track i.id) {
+        <div class="line" [class.comp]="i.isComplimentary">
+          <div class="qty num">{{ i.quantity }}×</div>
+          <div class="info">
+            <div class="row">
+              <b>{{ i.productName }}</b>
+              @if (i.isComplimentary) { <span class="badge accent">İkram</span> }
+            </div>
+            <div class="row sub">
+              @if (i.sendToKitchen) { <span class="badge" [class]="i.status">{{ statusLabel[i.status] }}</span> }
+              @if (i.paidQuantity > 0) { <span class="badge ok">{{ i.paidQuantity }} ödendi</span> }
+              @if (i.note) { <span class="note"><span class="icon">sticky_note_2</span>{{ i.note }}</span> }
+            </div>
+          </div>
+          <div class="amount num" [class.strike]="i.isComplimentary">{{ i.unitPrice * i.quantity | currency: 'TRY' : 'symbol-narrow' }}</div>
+          <div class="acts">
+            @if (i.status === 'Ready') {
+              <button class="btn sm ok icon-only" title="Servis edildi" (click)="serve(i)" [disabled]="busy()"><span class="icon">done_all</span></button>
+            }
+            @if (canTill() && i.paidQuantity === 0) {
+              <button class="btn sm icon-only" [class.active]="i.isComplimentary" [title]="i.isComplimentary ? 'İkramı kaldır' : 'İkram yap'"
+                      (click)="toggleComp(i)" [disabled]="busy()"><span class="icon">redeem</span></button>
+            }
+            @if ((i.status === 'New' || i.status === 'Preparing') && i.paidQuantity === 0) {
+              <button class="btn sm danger icon-only" title="İptal et" (click)="cancel(i)" [disabled]="busy()"><span class="icon">close</span></button>
+            }
+          </div>
+        </div>
+      }
+      @if (cancelledCount()) { <div class="muted cancelled">{{ cancelledCount() }} iptal edilmiş satır gizlendi</div> }
+
+      @if (cart().length) {
+        <div class="cart-title"><span class="icon">add_shopping_cart</span> Yeni sipariş</div>
+        @for (l of cart(); track l.key) {
+          <div class="line cart">
+            <div class="stepper">
+              <button class="btn sm icon-only" (click)="changeQty(l, -1)"><span class="icon">remove</span></button>
+              <span class="num">{{ l.quantity }}</span>
+              <button class="btn sm icon-only" (click)="changeQty(l, 1)"><span class="icon">add</span></button>
+            </div>
+            <div class="info">
+              <b>{{ l.product.name }}</b>
+              <input class="note-input" placeholder="Not ekle (az pişmiş, şekersiz...)" [ngModel]="l.note" (ngModelChange)="setNote(l, $event)" maxlength="200" />
+            </div>
+            <div class="amount num">{{ l.product.price * l.quantity | currency: 'TRY' : 'symbol-narrow' }}</div>
+          </div>
+        }
+      }
+
+      @if (!visibleItems().length && !cart().length) {
+        <div class="empty"><span class="icon big">receipt_long</span><br />Soldaki menüden ürün seçin.</div>
+      }
+    </div>
+
+    <footer class="ticket-foot">
+      @if (cart().length) {
+        <button class="btn primary lg send" (click)="send()" [disabled]="busy()">
+          <span class="icon">send</span> Siparişi gönder · {{ cartTotal() | currency: 'TRY' : 'symbol-narrow' }}
+        </button>
+      }
+      @if (order(); as o) {
+        <div class="totals">
+          @if (o.totals.complimentary > 0) {
+            <div class="row"><span class="grow muted">İkram</span><span class="num muted">{{ o.totals.complimentary | currency: 'TRY' : 'symbol-narrow' }}</span></div>
+          }
+          @if (o.totals.discount > 0) {
+            <div class="row"><span class="grow muted">Ara toplam</span><span class="num">{{ o.totals.subtotal | currency: 'TRY' : 'symbol-narrow' }}</span></div>
+            <div class="row"><span class="grow muted">İndirim {{ o.discountType === 'Percent' ? '(%' + o.discountValue + ')' : '' }}</span>
+              <span class="num discount">−{{ o.totals.discount | currency: 'TRY' : 'symbol-narrow' }}</span></div>
+          }
+          @if (o.totals.paid > 0) {
+            <div class="row"><span class="grow muted">Ödenen</span><span class="num ok-text">{{ o.totals.paid | currency: 'TRY' : 'symbol-narrow' }}</span></div>
+          }
+          <div class="row grand"><span class="grow">{{ o.totals.paid > 0 ? 'Kalan' : 'Toplam' }}</span>
+            <span class="num">{{ o.totals.remaining | currency: 'TRY' : 'symbol-narrow' }}</span></div>
+        </div>
+        @if (canTill()) {
+          <div class="row">
+            <button class="btn" (click)="openDiscount()" [disabled]="busy()"><span class="icon">percent</span>İndirim</button>
+            <button class="btn ok lg grow" (click)="openPay()" [disabled]="busy() || o.totals.remaining <= 0">
+              <span class="icon">payments</span>Ödeme al
+            </button>
+          </div>
+        }
+      }
+    </footer>
+  </aside>
+</div>

@@ -1,0 +1,23 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+
+# Local settings and secrets
+appsettings.*.local.json
+*.local.json
+.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# Notes for the local agent workspace, not part of the project
+proje.md

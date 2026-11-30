@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/backend/">
+    <Project Path="backend/ServeDesk.Api/ServeDesk.Api.csproj" />
+    <Project Path="backend/ServeDesk.Tests/ServeDesk.Tests.csproj" />
+  </Folder>
+</Solution>
